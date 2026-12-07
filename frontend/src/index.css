@@ -1807,6 +1807,29 @@ a:hover {
   .detail-mobile-close {
     display: inline-flex;
   }
+
+  .admin-drawer {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    max-width: none;
+    height: auto;
+    max-height: 85vh;
+    border-left: none;
+    border-top: 1px solid var(--border);
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -10px 30px rgba(25, 28, 30, 0.18);
+  }
+
+  .drawer-header {
+    border-radius: 16px 16px 0 0;
+    background: var(--bg-surface);
+  }
+
+  .drawer-footer {
+    display: none;
+  }
 }
 
 @media (max-width: 640px) {
