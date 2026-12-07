@@ -129,14 +129,31 @@ export const getTickets = async (req, res, next) => {
       filter.title = { $regex: escaped, $options: "i" };
     }
 
-    const [tickets, counts] = await Promise.all([
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 5));
+
+    const [tickets, total, counts] = await Promise.all([
       Ticket.find(filter)
         .populate("createdBy", "name email role")
-        .sort({ createdAt: -1 }),
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit),
+      Ticket.countDocuments(filter),
       getStatusCounts(baseFilter),
     ]);
 
-    res.json({ tickets, counts });
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+
+    res.json({
+      tickets,
+      counts,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages,
+      },
+    });
   } catch (error) {
     next(error);
   }

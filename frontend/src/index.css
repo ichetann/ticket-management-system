@@ -1713,6 +1713,44 @@ a:hover {
   justify-content: flex-end;
 }
 
+/* Pagination */
+.pagination-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.85rem 1rem;
+  margin-top: 0.85rem;
+  border-top: 1px solid var(--border);
+}
+
+.admin-table-card .pagination-bar {
+  margin-top: 0;
+  background: var(--bg-subtle);
+}
+
+.ticket-list-card .pagination-bar {
+  padding: 0.85rem 0 0;
+}
+
+.pagination-info {
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+
+.pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.pagination-page {
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+  padding: 0 0.25rem;
+}
+
 @media (max-width: 768px) {
   .admin-table-wrap {
     display: none;

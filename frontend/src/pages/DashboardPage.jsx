@@ -3,6 +3,7 @@ import api from "../api/client";
 import StatusStatsStrip from "../components/StatusStatsStrip";
 import TicketDetailPanel from "../components/TicketDetailPanel";
 import TicketFormModal from "../components/TicketFormModal";
+import PaginationBar from "../components/PaginationBar";
 import {
   PriorityBadge,
   StatusBadge,
@@ -21,6 +22,13 @@ export default function DashboardPage() {
     Resolved: 0,
   });
   const [statusFilter, setStatusFilter] = useState("All");
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({
+    page: 1,
+    limit: 5,
+    total: 0,
+    totalPages: 1,
+  });
   const [selectedTicketId, setSelectedTicketId] = useState(null);
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
 
@@ -32,40 +40,52 @@ export default function DashboardPage() {
   const [editingTicket, setEditingTicket] = useState(null);
   const [ticketToDelete, setTicketToDelete] = useState(null);
 
-  const fetchTickets = useCallback(async (activeStatus = statusFilter) => {
-    setLoading(true);
-    try {
-      const params = { scope: "mine" };
-      if (activeStatus !== "All") {
-        params.status = activeStatus;
-      }
-
-      const { data } = await api.get("/tickets", { params });
-      const fetched = data.tickets || [];
-      setTickets(fetched);
-      if (data.counts) {
-        setCounts(data.counts);
-      }
-
-      setSelectedTicketId((prevId) => {
-        if (prevId && fetched.some((t) => t._id === prevId)) {
-          return prevId;
+  const fetchTickets = useCallback(
+    async (activeStatus = statusFilter, activePage = page) => {
+      setLoading(true);
+      try {
+        const params = { scope: "mine", page: activePage, limit: 5 };
+        if (activeStatus !== "All") {
+          params.status = activeStatus;
         }
-        return fetched[0]?._id || null;
-      });
-    } catch (err) {
-      setFeedback({
-        type: "error",
-        text: err.response?.data?.message || "Failed to load your tickets.",
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, [statusFilter]);
+
+        const { data } = await api.get("/tickets", { params });
+        const fetched = data.tickets || [];
+
+        if (fetched.length === 0 && activePage > 1) {
+          setPage(activePage - 1);
+          return;
+        }
+
+        setTickets(fetched);
+        if (data.counts) {
+          setCounts(data.counts);
+        }
+        if (data.pagination) {
+          setPagination(data.pagination);
+        }
+
+        setSelectedTicketId((prevId) => {
+          if (prevId && fetched.some((t) => t._id === prevId)) {
+            return prevId;
+          }
+          return fetched[0]?._id || null;
+        });
+      } catch (err) {
+        setFeedback({
+          type: "error",
+          text: err.response?.data?.message || "Failed to load your tickets.",
+        });
+      } finally {
+        setLoading(false);
+      }
+    },
+    [statusFilter, page]
+  );
 
   useEffect(() => {
-    fetchTickets(statusFilter);
-  }, [statusFilter, fetchTickets]);
+    fetchTickets(statusFilter, page);
+  }, [statusFilter, page, fetchTickets]);
 
   const selectedTicket =
     tickets.find((t) => t._id === selectedTicketId) || null;
@@ -97,8 +117,11 @@ export default function DashboardPage() {
       });
       if (statusFilter !== "All" && statusFilter !== "Open") {
         setStatusFilter("All");
+        setPage(1);
+      } else if (page !== 1) {
+        setPage(1);
       } else {
-        await fetchTickets(statusFilter);
+        await fetchTickets(statusFilter, 1);
       }
       setSelectedTicketId(data.ticket._id);
     }
@@ -186,7 +209,10 @@ export default function DashboardPage() {
                   className={`filter-pill ${
                     statusFilter === status ? "filter-pill-active" : ""
                   }`}
-                  onClick={() => setStatusFilter(status)}
+                  onClick={() => {
+                    setStatusFilter(status);
+                    setPage(1);
+                  }}
                 >
                   {status}
                 </button>
@@ -195,8 +221,8 @@ export default function DashboardPage() {
             <span className="ticket-count-label">
               {loading
                 ? "Loading..."
-                : `Showing ${tickets.length} ${
-                    tickets.length === 1 ? "ticket" : "tickets"
+                : `${pagination.total} ${
+                    pagination.total === 1 ? "ticket" : "tickets"
                   }`}
             </span>
           </div>
@@ -241,14 +267,18 @@ export default function DashboardPage() {
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
-                  onClick={() => setStatusFilter("All")}
+                  onClick={() => {
+                    setStatusFilter("All");
+                    setPage(1);
+                  }}
                 >
                   Show all tickets
                 </button>
               )}
             </div>
           ) : (
-            <div className="ticket-rows">
+            <>
+              <div className="ticket-rows">
               {tickets.map((ticket) => {
                 const isSelected = selectedTicket?._id === ticket._id;
                 return (
@@ -314,6 +344,9 @@ export default function DashboardPage() {
                 );
               })}
             </div>
+
+            <PaginationBar pagination={pagination} onPageChange={setPage} />
+          </>
           )}
         </div>
 

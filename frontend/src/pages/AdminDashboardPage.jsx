@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import api from "../api/client";
 import StatusStatsStrip from "../components/StatusStatsStrip";
 import AdminTicketDrawer from "../components/AdminTicketDrawer";
+import PaginationBar from "../components/PaginationBar";
 import {
   PriorityBadge,
   StatusBadge,
@@ -25,6 +26,13 @@ export default function AdminDashboardPage() {
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [priorityFilter, setPriorityFilter] = useState("All");
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({
+    page: 1,
+    limit: 5,
+    total: 0,
+    totalPages: 1,
+  });
 
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState(null);
@@ -34,6 +42,7 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(searchInput.trim());
+      setPage(1);
     }, 250);
     return () => clearTimeout(timer);
   }, [searchInput]);
@@ -41,15 +50,25 @@ export default function AdminDashboardPage() {
   const fetchAllTickets = useCallback(async () => {
     setLoading(true);
     try {
-      const params = {};
+      const params = { page, limit: 5 };
       if (statusFilter !== "All") params.status = statusFilter;
       if (priorityFilter !== "All") params.priority = priorityFilter;
       if (debouncedSearch) params.search = debouncedSearch;
 
       const { data } = await api.get("/tickets", { params });
-      setTickets(data.tickets || []);
+      const fetched = data.tickets || [];
+
+      if (fetched.length === 0 && page > 1) {
+        setPage(page - 1);
+        return;
+      }
+
+      setTickets(fetched);
       if (data.counts) {
         setCounts(data.counts);
+      }
+      if (data.pagination) {
+        setPagination(data.pagination);
       }
     } catch (err) {
       setFeedback({
@@ -59,7 +78,7 @@ export default function AdminDashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, priorityFilter, debouncedSearch]);
+  }, [statusFilter, priorityFilter, debouncedSearch, page]);
 
   useEffect(() => {
     fetchAllTickets();
@@ -91,6 +110,7 @@ export default function AdminDashboardPage() {
     setDebouncedSearch("");
     setStatusFilter("All");
     setPriorityFilter("All");
+    setPage(1);
   };
 
   const hasActiveFilters =
@@ -169,7 +189,10 @@ export default function AdminDashboardPage() {
             <select
               aria-label="Filter by status"
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
+              onChange={(e) => {
+                setStatusFilter(e.target.value);
+                setPage(1);
+              }}
             >
               <option value="All">Status: All</option>
               {STATUS_OPTIONS.map((status) => (
@@ -182,7 +205,10 @@ export default function AdminDashboardPage() {
             <select
               aria-label="Filter by priority"
               value={priorityFilter}
-              onChange={(e) => setPriorityFilter(e.target.value)}
+              onChange={(e) => {
+                setPriorityFilter(e.target.value);
+                setPage(1);
+              }}
             >
               <option value="All">Priority: All</option>
               {PRIORITY_OPTIONS.map((priority) => (
@@ -372,6 +398,8 @@ export default function AdminDashboardPage() {
                 );
               })}
             </div>
+
+            <PaginationBar pagination={pagination} onPageChange={setPage} />
           </>
         )}
       </section>
