@@ -1,6 +1,11 @@
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
+import {
+  CSRF_COOKIE_NAME,
+  generateCsrfToken,
+  setCsrfCookie,
+} from "../middleware/csrf.js";
 
 const EMAIL_REGEX = /^\S+@\S+\.\S+$/;
 
@@ -21,6 +26,21 @@ const formatUser = (user) => ({
   role: user.role,
   createdAt: user.createdAt,
 });
+
+const getCookieOptions = () => ({
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "lax",
+  maxAge: 7 * 24 * 60 * 60 * 1000,
+  path: "/",
+});
+
+const setAuthCookies = (res, token) => {
+  res.cookie("token", token, getCookieOptions());
+  const csrfToken = generateCsrfToken();
+  setCsrfCookie(res, csrfToken);
+  return csrfToken;
+};
 
 export const register = async (req, res, next) => {
   try {
@@ -66,10 +86,11 @@ export const register = async (req, res, next) => {
     });
 
     const token = signToken(user);
+    const csrfToken = setAuthCookies(res, token);
 
     res.status(201).json({
       message: "Account created successfully",
-      token,
+      csrfToken,
       user: formatUser(user),
     });
   } catch (error) {
@@ -108,10 +129,11 @@ export const login = async (req, res, next) => {
     }
 
     const token = signToken(user);
+    const csrfToken = setAuthCookies(res, token);
 
     res.json({
       message: "Logged in successfully",
-      token,
+      csrfToken,
       user: formatUser(user),
     });
   } catch (error) {
@@ -123,6 +145,42 @@ export const getMe = async (req, res) => {
   res.json({ user: formatUser(req.user) });
 };
 
+export const getCsrfAndSession = async (req, res) => {
+  let csrfToken = req.cookies?.[CSRF_COOKIE_NAME];
+  if (!csrfToken) {
+    csrfToken = generateCsrfToken();
+    setCsrfCookie(res, csrfToken);
+  }
+
+  let user = null;
+  const token = req.cookies?.token;
+  if (token && process.env.JWT_SECRET) {
+    try {
+      const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      const found = await User.findById(decoded.userId);
+      if (found) {
+        user = formatUser(found);
+      }
+    } catch {
+      user = null;
+    }
+  }
+
+  res.json({ csrfToken, user });
+};
+
 export const logout = async (req, res) => {
+  res.clearCookie("token", {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+  });
+  res.clearCookie(CSRF_COOKIE_NAME, {
+    httpOnly: false,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+  });
   res.json({ message: "Logged out successfully" });
 };
