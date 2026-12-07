@@ -103,8 +103,11 @@ export const createTicket = async (req, res, next) => {
 
 export const getTickets = async (req, res, next) => {
   try {
-    const { status, priority, search } = req.query;
-    const baseFilter = req.user.role === "admin" ? {} : { createdBy: req.user._id };
+    const { status, priority, search, scope } = req.query;
+    const baseFilter =
+      req.user.role === "admin" && scope !== "mine"
+        ? {}
+        : { createdBy: req.user._id };
     const filter = { ...baseFilter };
 
     if (status) {
